@@ -1,0 +1,51 @@
+name: Verify and publish demo
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test tests/*.test.mjs
+      - name: Run PostgreSQL and API smoke test
+        run: |
+          docker compose up --build -d --wait
+          curl --retry 10 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:5188/health
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:5188/api/status | jq -e '.services | length > 0 and all(.[]; (.samples | length) > 0)'; then exit 0; fi
+            sleep 1
+          done
+          docker compose logs app
+          exit 1
+      - if: always()
+        run: docker compose down
+      - name: Build standalone demo
+        run: |
+          cp -r src/wwwroot dist
+          sed -i 's/content="live"/content="demo"/' dist/index.html
+          grep -q 'content="demo"' dist/index.html
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5

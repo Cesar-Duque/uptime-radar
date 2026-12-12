@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="mode" content="live" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Uptime Radar · Monitoramento</title>
+    <link rel="icon" href="./radar.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <img width="36" src="./radar.svg" alt="" /><strong>Uptime Radar</strong
+        ><span id="mode"></span
+        ><a href="https://github.com/Cesar-Duque/uptime-radar">GitHub ↗</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="toolbar">
+        <div>
+          <h1>Visão geral</h1>
+          <p id="sync" role="status">Carregando verificações…</p>
+        </div>
+        <div class="actions">
+          <div id="range">
+            <button data-hours="1">1 h</button
+            ><button data-hours="6">6 h</button
+            ><button data-hours="24" aria-pressed="true">24 h</button>
+          </div>
+          <button id="refresh" aria-label="Atualizar" title="Atualizar">
+            ↻
+          </button>
+        </div>
+      </div>
+      <div id="summary"></div>
+      <section>
+        <div class="bar">
+          <h2>Serviços</h2>
+          <select id="filter" aria-label="Filtrar por estado">
+            <option value="">Todos os estados</option>
+            <option value="up">Operacionais</option>
+            <option value="down">Indisponíveis</option>
+            <option value="unknown">Sem dados recentes</option>
+          </select>
+        </div>
+        <div id="services"></div>
+      </section>
+      <div class="bottom">
+        <section>
+          <div class="bar">
+            <h2>Tempo de resposta</h2>
+            <select id="service" aria-label="Serviço do gráfico"></select>
+          </div>
+          <div id="chart"></div>
+        </section>
+        <section>
+          <div class="bar">
+            <h2>Incidentes</h2>
+            <span id="count"></span>
+          </div>
+          <div id="incidents"></div>
+        </section>
+      </div>
+      <footer>
+        Horários locais · Disponibilidade por verificação · Barras cinza indicam
+        ausência de dados
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: radar
+      POSTGRES_USER: radar
+      POSTGRES_PASSWORD: ${RADAR_DB_PASSWORD:-radar-local-dev}
+    volumes:
+      - history:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U radar -d radar"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Radar: Host=db;Database=radar;Username=radar;Password=${RADAR_DB_PASSWORD:-radar-local-dev}
+    ports:
+      - "127.0.0.1:${RADAR_PORT:-5188}:8080"
+volumes:
+  history:
