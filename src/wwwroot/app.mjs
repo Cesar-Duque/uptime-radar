@@ -75,7 +75,7 @@ function render() {
     const strip = el("div", undefined, "strip");
     const bars = buckets(s.samples, from, now, 48);
     bars.forEach((c, i) => {
-      const bar = el("i", undefined, c);
+      const bar = el("i", undefined, c === "empty" ? "no-sample" : c);
       bar.title =
         clock(from + ((now - from) * i) / 48) +
         " · " +

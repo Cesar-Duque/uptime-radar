@@ -163,7 +163,7 @@ article.alert b,
 .bar,
 .entry,
 .issue,
-.empty {
+p.empty {
   padding: 17px 22px;
   border-bottom: 1px solid var(--edge);
 }
@@ -173,7 +173,10 @@ article.alert b,
 }
 .entry {
   display: grid;
-  grid-template-columns: 1.6fr 1fr 2.5fr 0.65fr 0.65fr;
+  grid-template-columns: minmax(170px, 1.6fr) minmax(150px, 1fr) minmax(
+      0,
+      2.5fr
+    ) minmax(80px, 0.65fr) minmax(74px, 0.65fr);
   gap: 16px;
 }
 .name {
@@ -198,12 +201,15 @@ article.alert b,
   margin-right: 6px;
 }
 .strip {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 3px;
   height: 27px;
 }
 .strip i {
-  flex: 1;
+  min-width: 0;
   border-radius: 3px;
   background: #2b394e;
 }
