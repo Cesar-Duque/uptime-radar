@@ -5,7 +5,7 @@ RUN dotnet restore
 COPY src/ .
 RUN dotnet publish -c Release --no-restore -o /publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /publish .
 USER $APP_UID
