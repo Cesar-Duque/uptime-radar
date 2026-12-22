@@ -1,4 +1,12 @@
-import { healthy, metrics, incidents, buckets } from "./stats.mjs";
+import {
+  healthy,
+  metrics,
+  history as incidentHistory,
+  duration,
+  latencyStats,
+  segments,
+  buckets,
+} from "./stats.mjs?v=20";
 const $ = (id) => document.getElementById(id);
 const preview = document.querySelector("meta[name=mode]").content === "demo";
 $("mode").textContent = preview
@@ -41,14 +49,7 @@ function render() {
     now,
     data.interval,
   );
-  const issues = services
-    .flatMap((s) =>
-      incidents(s.samples, data.interval, now).map((row) => ({
-        ...row,
-        name: s.name,
-      })),
-    )
-    .sort((a, b) => b.start - a.start);
+  const issues = incidentHistory(data.services, data.interval, from, now);
   const open = issues.filter((x) => x.status === "open").length;
   const stats = [
     [
@@ -93,23 +94,47 @@ function render() {
   }
   if (!$("services").children.length)
     $("services").append(el("p", "Nenhum serviço nesse estado.", "empty"));
-  $("count").textContent = issues.length;
+  const shown = issues.filter(
+    (r) => !$("issueFilter").value || $("issueFilter").value === r.status,
+  );
+  $("count").textContent = shown.length;
   $("incidents").replaceChildren();
-  for (const item of issues) {
-    const row = el("div", undefined, "issue"),
+  for (const item of shown) {
+    const row = el("button", undefined, "issue"),
       detail = el("div");
+    const when = (t) =>
+      new Date(t).toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
     detail.append(
       el("b", item.name),
       el(
         "p",
         item.reason +
           " · " +
-          clock(item.start) +
-          (item.end ? " – " + clock(item.end) : ""),
+          item.failures +
+          (item.failures === 1 ? " falha" : " falhas"),
+      ),
+      el("p", when(item.start) + (item.end ? " – " + when(item.end) : "")),
+    );
+    const info = el("div", undefined, "incidentInfo");
+    info.append(
+      el(
+        "b",
+        (item.status === "unknown" ? "≥ " : "") + duration(item.duration),
       ),
     );
-    row.append(
-      detail,
+    row.title = "Ver latência de " + item.name;
+    row.onclick = () => {
+      $("service").value = item.name;
+      chart();
+      $("service").focus();
+      $("chart").scrollIntoView({ block: "nearest" });
+    };
+    info.append(
       el(
         "span",
         item.status === "open"
@@ -120,15 +145,18 @@ function render() {
         item.status === "open" ? "down" : item.end ? "up" : "",
       ),
     );
+    row.append(detail, info);
     $("incidents").append(row);
   }
-  if (!issues.length)
+  if (!shown.length)
     $("incidents").append(
       el(
         "p",
-        all.uptime === null
-          ? "Aguardando verificações."
-          : "Nenhuma falha registrada no período.",
+        issues.length
+          ? "Nenhum incidente nesse estado."
+          : all.uptime === null
+            ? "Aguardando verificações."
+            : "Nenhuma falha registrada no período.",
         "empty",
       ),
     );
@@ -138,20 +166,79 @@ function render() {
   );
   if (services.some((s) => s.name === selected)) $("service").value = selected;
   chart();
+  renderAlerts();
+}
+function renderAlerts() {
+  const labels = {
+    ready: "Configurado",
+    off: "Desativado",
+    invalid: "Configuração inválida",
+    sent: "Último envio aceito",
+    failed: "Falha no último envio",
+    demo: "Simulação",
+  };
+  $("alertMode").textContent = preview
+    ? "Demonstração com dados fictícios. Nenhuma mensagem é enviada."
+    : "Configure os canais no arquivo .env do monitor local e recrie o contêiner. O estado mostra a última tentativa desde a inicialização.";
+  $("delivery").replaceChildren();
+  let failed = false;
+  for (const channel of ["Telegram", "Discord"]) {
+    const status = data?.alerts?.[channel.toLowerCase()];
+    const key = preview ? "demo" : status?.state;
+    const row = el("div", undefined, "channel");
+    failed ||= key === "failed" || key === "invalid";
+    row.append(
+      el("b", channel),
+      el(
+        "span",
+        (labels[key] ?? "Sem conexão") +
+          (status?.attemptedAt ? " · " + clock(status.attemptedAt) : ""),
+        ["sent", "ready"].includes(key)
+          ? "up"
+          : key === "failed" || key === "invalid"
+            ? "down"
+            : "",
+      ),
+    );
+    $("delivery").append(row);
+  }
+  $("alerts").classList.toggle("problem", failed);
+  $("example").replaceChildren();
+  if (preview) {
+    $("example").append(
+      el("small", "EXEMPLO DE ALERTA"),
+      el("b", "Indisponível · API de pedidos", "down"),
+      el("p", "HTTP 503 · Duas falhas consecutivas"),
+    );
+  }
 }
 function chart() {
   const service = services.find((s) => s.name === $("service").value);
-  const samples = service?.samples.filter(healthy) || [];
+  const samples = service?.samples ?? [],
+    stats = latencyStats(samples);
   const host = $("chart");
   host.replaceChildren();
-  if (!samples.length) {
+  if (!stats) {
     host.append(el("p", "Sem respostas bem-sucedidas no período."));
     return;
   }
-  const max = Math.max(...samples.map((v) => v.ms), 1);
+  const metrics = el("div", undefined, "latencyMetrics");
+  for (const [label, value] of [
+    ["Mediana", stats.median],
+    ["P95", stats.p95],
+    ["Pico", stats.peak],
+  ]) {
+    const stat = el("div");
+    stat.append(el("p", label), el("b", ms(value)));
+    if (label === "P95")
+      stat.title = "95% das respostas bem-sucedidas levaram até esse tempo.";
+    metrics.append(stat);
+  }
   const from = now - hours * 3600000;
+  const top = Math.max(4, Math.ceil(stats.peak / 4) * 4);
+  const plot = el("div", undefined, "plot");
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 600 140");
+  svg.setAttribute("viewBox", "0 0 600 160");
   svg.setAttribute("preserveAspectRatio", "none");
   function draw(tag, attrs) {
     const node = document.createElementNS(svg.namespaceURI, tag);
@@ -159,32 +246,109 @@ function chart() {
     svg.append(node);
     return node;
   }
-  for (const y of [10, 50, 90, 130])
+  for (let i = 0; i <= 4; i++) {
+    const tick = el("span", String((top * (4 - i)) / 4), "tick");
+    tick.style.top = i * 25 + "%";
+    plot.append(tick);
     draw("path", {
-      d: "M0 " + y + " H600",
+      d: "M0 " + i * 40 + " H600",
       stroke: "#2a3a50",
       "stroke-dasharray": "4 5",
     });
-  let d = "",
-    last = 0;
-  for (const sample of samples) {
-    const t = Date.parse(sample.at),
-      x = 3 + (594 * (t - from)) / (now - from),
-      y = 130 - (120 * sample.ms) / max;
-    const gap = t - last > data.interval * 1500;
-    d += (gap ? "M" : "L") + x + " " + y + " ";
-    if (gap || sample === samples.at(-1))
-      draw("circle", { cx: x, cy: y, r: 3, fill: "#46e3b4" });
-    last = t;
   }
-  draw("path", { d, stroke: "#46e3b4", "stroke-width": 2, fill: "none" });
-  const labels = el("div", undefined, "time");
-  labels.append(
-    el("span", clock(from)),
-    el("span", "Pico de " + ms(max)),
-    el("span", clock(now)),
+  const y = (ms) => 160 - (160 * ms) / top;
+  draw("path", {
+    d: "M0 " + y(stats.p95) + " H600",
+    stroke: "#ffcb73",
+    "stroke-dasharray": "6 4",
+    opacity: 0.85,
+  });
+  // Downsample only for drawing. Keep gaps and individual readings for inspection.
+  for (const segment of segments(samples, data.interval)) {
+    const step = Math.ceil(segment.length / 180);
+    const points = [];
+    for (let i = 0; i < segment.length; i += step) {
+      const part = segment.slice(i, i + step);
+      const point = part.reduce((a, b) => (a.ms > b.ms ? a : b));
+      points.push([
+        ((Date.parse(point.at) - from) * 600) / (now - from),
+        y(point.ms),
+      ]);
+    }
+    const d = "M" + points.map(([x, y]) => x + " " + y).join(" L");
+    draw("path", {
+      d: d + " L" + points.at(-1)[0] + " 160 L" + points[0][0] + " 160 Z",
+      fill: "#46e3b412",
+    });
+    draw("path", {
+      d,
+      stroke: "#46e3b4",
+      "stroke-width": 1.8,
+      fill: "none",
+      "vector-effect": "non-scaling-stroke",
+      "stroke-linejoin": "round",
+    });
+    if (points.length === 1)
+      draw("circle", {
+        cx: points[0][0],
+        cy: points[0][1],
+        r: 3,
+        fill: "#46e3b4",
+      });
+  }
+  const marker = el("div", undefined, "marker"),
+    tip = el("output");
+  marker.hidden = true;
+  marker.append(tip);
+  plot.append(svg, marker);
+  let index = samples.length - 1;
+  function inspect(i) {
+    index = i;
+    const sample = samples[i],
+      ratio = (Date.parse(sample.at) - from) / (now - from);
+    marker.style.left = ratio * 100 + "%";
+    marker.hidden = false;
+    tip.style.transform = "translateX(-" + Math.round(ratio * 100) + "%)";
+    tip.textContent =
+      new Date(sample.at).toLocaleTimeString("pt-BR") +
+      " · " +
+      (healthy(sample) ? ms(sample.ms) : sample.error || "HTTP " + sample.code);
+  }
+  plot.tabIndex = 0;
+  plot.setAttribute(
+    "aria-label",
+    "Latência em milissegundos. Use as setas para consultar medições.",
   );
-  host.append(svg, labels);
+  plot.onpointermove = plot.onpointerdown = (e) => {
+    const rect = plot.getBoundingClientRect();
+    const time = from + ((now - from) * (e.clientX - rect.left)) / rect.width;
+    let best = 0;
+    for (let i = 1; i < samples.length; i++)
+      if (
+        Math.abs(Date.parse(samples[i].at) - time) <
+        Math.abs(Date.parse(samples[best].at) - time)
+      )
+        best = i;
+    if (Math.abs(Date.parse(samples[best].at) - time) > data.interval * 1500)
+      marker.hidden = true;
+    else inspect(best);
+  };
+  plot.onblur = plot.onpointerleave = () => (marker.hidden = true);
+  plot.onfocus = () => inspect(index);
+  plot.onkeydown = (e) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    inspect(
+      Math.max(
+        0,
+        Math.min(samples.length - 1, index + (e.key === "ArrowLeft" ? -1 : 1)),
+      ),
+    );
+  };
+  const labels = el("div", undefined, "time");
+  for (let i = 0; i <= 4; i++)
+    labels.append(el("span", clock(from + ((now - from) * i) / 4)));
+  host.append(metrics, plot, labels);
 }
 async function refresh() {
   if (loading) return;
@@ -213,6 +377,8 @@ async function refresh() {
     $("sync").textContent =
       "Falha ao atualizar. Verifique a conexão com a API.";
     data = null;
+    services = [];
+    renderAlerts();
     for (const id of [
       "services",
       "summary",
@@ -234,6 +400,11 @@ for (const button of $("range").children)
       b.setAttribute("aria-pressed", String(b === button));
     render();
   };
+$("issueFilter").onchange = render;
+$("alerts").onclick = () => {
+  renderAlerts();
+  $("channels").showModal();
+};
 $("service").onchange = chart;
 $("filter").onchange = render;
 $("refresh").onclick = refresh;

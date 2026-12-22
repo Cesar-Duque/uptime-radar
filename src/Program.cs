@@ -15,8 +15,15 @@ builder.Services.AddSingleton<History>();
 builder.Services.AddHttpClient("probe", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(8);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("UptimeRadar/1.0");
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("UptimeRadar/2.0");
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddSingleton(_ => new HttpClient(new HttpClientHandler
+{
+    AllowAutoRedirect = false, UseCookies = false
+}) { Timeout = TimeSpan.FromSeconds(5) });
+builder.Services.AddSingleton(sp => new Alerts(sp.GetRequiredService<HttpClient>(),
+    config["Alerts:TelegramToken"]?.Trim() ?? "", config["Alerts:TelegramChat"]?.Trim() ?? "",
+    config["Alerts:DiscordWebhook"]?.Trim() ?? ""));
 builder.Services.AddHostedService<MonitorWorker>();
 var app = builder.Build();
 await app.Services.GetRequiredService<History>().Initialize();
@@ -28,8 +35,8 @@ app.MapGet("/health", async (NpgsqlDataSource db, CancellationToken ct) =>
     await cmd.ExecuteScalarAsync(ct);
     return Results.Ok(new { status = "ready" });
 });
-app.MapGet("/api/status", async (History history, CancellationToken ct) =>
-    new { interval, services = await history.Read(ct) });
+app.MapGet("/api/status", async (History history, Alerts channels, CancellationToken ct) =>
+    new { interval, alerts = new { channels.Telegram, channels.Discord }, services = await history.Read(ct) });
 await app.RunAsync();
 
 record Settings(Dictionary<string, string> Sites, int Interval);
@@ -61,6 +68,17 @@ sealed class History(NpgsqlDataSource db, Settings config)
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
+    public async Task<List<Observation>> Recent(string url, CancellationToken ct)
+    {
+        await using var cmd = db.CreateCommand("SELECT at,code FROM probes WHERE url=$1 ORDER BY at DESC LIMIT 3");
+        cmd.Parameters.AddWithValue(url);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        var result = new List<Observation>();
+        while (await reader.ReadAsync(ct))
+            result.Add(new Observation(reader.GetDateTime(0), reader.GetInt32(1)));
+        return result;
+    }
+
     public async Task Prune(CancellationToken ct)
     {
         await using var cmd = db.CreateCommand("DELETE FROM probes WHERE at < now() - interval '24 hours'");
@@ -83,7 +101,7 @@ sealed class History(NpgsqlDataSource db, Settings config)
     }
 }
 
-sealed class MonitorWorker(History history, Settings settings, IHttpClientFactory factory,
+sealed class MonitorWorker(History history, Alerts alerts, Settings settings, IHttpClientFactory factory,
     ILogger<MonitorWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -118,5 +136,10 @@ sealed class MonitorWorker(History history, Settings settings, IHttpClientFactor
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { error = "Timeout"; }
         catch (HttpRequestException ex) { error = ex.HttpRequestError.ToString(); }
         await history.Save(url, new Sample(DateTime.UtcNow, code, (int)watch.ElapsedMilliseconds, error), ct);
+        if (alerts.Enabled)
+        {
+            var name = settings.Sites.First(pair => pair.Value == url).Key;
+            await alerts.Notify(name, await history.Recent(url, ct), settings.Interval, ct);
+        }
     }
 }

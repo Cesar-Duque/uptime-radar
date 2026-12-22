@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="mode" content="live" />
     <meta name="referrer" content="no-referrer" />
-    <title>Uptime Radar · Monitoramento</title>
+    <title>Uptime Radar 2.0 · Monitoramento</title>
     <link rel="icon" href="./radar.svg" />
-    <link rel="stylesheet" href="./style.css?v=2" />
-    <script type="module" src="./app.mjs?v=2"></script>
+    <link rel="stylesheet" href="./style.css?v=20" />
+    <script type="module" src="./app.mjs?v=20"></script>
   </head>
   <body>
     <header>
@@ -30,6 +30,23 @@
             ><button data-hours="6">6 h</button
             ><button data-hours="24" aria-pressed="true">24 h</button>
           </div>
+          <button id="alerts" aria-haspopup="dialog">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4"
+              /></svg
+            >Alertas
+          </button>
           <button id="refresh" aria-label="Atualizar" title="Atualizar">
             ↻
           </button>
@@ -51,15 +68,20 @@
       <div class="bottom">
         <section>
           <div class="bar">
-            <h2>Tempo de resposta</h2>
+            <h2>Latência</h2>
             <select id="service" aria-label="Serviço do gráfico"></select>
           </div>
           <div id="chart"></div>
         </section>
         <section>
           <div class="bar">
-            <h2>Incidentes</h2>
-            <span id="count"></span>
+            <h2>Incidentes <span id="count"></span></h2>
+            <select id="issueFilter" aria-label="Filtrar incidentes">
+              <option value="">Todos</option>
+              <option value="open">Em aberto</option>
+              <option value="resolved">Resolvidos</option>
+              <option value="unknown">Sem confirmação</option>
+            </select>
           </div>
           <div id="incidents"></div>
         </section>
@@ -69,5 +91,28 @@
         ausência de dados
       </footer>
     </main>
+    <dialog id="channels" aria-labelledby="alertTitle">
+      <div class="bar">
+        <h2 id="alertTitle">Alertas de disponibilidade</h2>
+        <form method="dialog"><button aria-label="Fechar">✕</button></form>
+      </div>
+      <div class="config">
+        <p id="alertMode"></p>
+        <div id="delivery"></div>
+        <h3>Quando o Radar avisa?</h3>
+        <p>
+          Após duas falhas seguidas, o monitor envia um alerta. Na primeira
+          resposta bem-sucedida após a queda confirmada, envia o aviso de
+          recuperação.
+        </p>
+        <div id="example"></div>
+        <a
+          href="https://github.com/Cesar-Duque/uptime-radar#alertas"
+          target="_blank"
+          rel="noreferrer"
+          >Como configurar os canais ↗</a
+        >
+      </div>
+    </dialog>
   </body>
 </html>

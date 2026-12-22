@@ -92,7 +92,8 @@ footer,
 button,
 select,
 #range {
-  font: 500 14px inherit;
+  font: inherit;
+  font-weight: 500;
   border: 1px solid #2b384c;
   color: #c9d6e8;
   background: #121e2e;
@@ -173,10 +174,9 @@ p.empty {
 }
 .entry {
   display: grid;
-  grid-template-columns: minmax(170px, 1.6fr) minmax(150px, 1fr) minmax(
-      0,
-      2.5fr
-    ) minmax(80px, 0.65fr) minmax(74px, 0.65fr);
+  grid-template-columns:
+    minmax(170px, 1.6fr) minmax(150px, 1fr) minmax(0, 2.5fr)
+    minmax(80px, 0.65fr) minmax(74px, 0.65fr);
   gap: 16px;
 }
 .name {
@@ -247,7 +247,7 @@ p.empty {
   white-space: nowrap;
 }
 #incidents {
-  max-height: 260px;
+  max-height: 328px;
   overflow: auto;
 }
 footer {
@@ -318,5 +318,208 @@ footer {
   }
   .bar select {
     max-width: 160px;
+  }
+}
+#alerts {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#alerts.problem {
+  color: var(--red);
+  border-color: #a04251;
+}
+#count {
+  margin-left: 6px;
+  font-size: 12px;
+}
+.issue {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  padding: 13px 20px;
+}
+.issue:hover {
+  background: #162437;
+}
+.issue p {
+  font-weight: 400;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.incidentInfo {
+  text-align: right;
+  display: grid;
+  gap: 5px;
+  min-width: max-content;
+}
+.incidentInfo b {
+  font-size: 14px;
+}
+.incidentInfo span {
+  font-size: 12px;
+}
+.latencyMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 24px;
+}
+.latencyMetrics div {
+  border-left: 1px solid var(--edge);
+  padding-left: 20px;
+}
+.latencyMetrics div:first-child {
+  border: 0;
+  padding: 0;
+}
+.latencyMetrics div:nth-child(2) p:before {
+  content: "";
+  width: 15px;
+  display: inline-block;
+  border-top: 2px dashed #ffcb73;
+  vertical-align: middle;
+  margin-right: 7px;
+}
+.latencyMetrics b {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.plot {
+  position: relative;
+  margin: 0 4px 0 40px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+#chart svg {
+  height: 160px;
+  overflow: visible;
+}
+.tick {
+  position: absolute;
+  right: calc(100% + 9px);
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 11px;
+}
+.time {
+  margin: 15px 0 0 34px;
+  font-size: 12px;
+}
+.marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #a0b8d8;
+  pointer-events: none;
+}
+.marker output {
+  position: absolute;
+  top: 5px;
+  white-space: nowrap;
+  background: #050c17;
+  border: 1px solid #344964;
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 12px;
+  color: white;
+}
+dialog {
+  padding: 0;
+  background: #101a29;
+  color: inherit;
+  border: 1px solid #324865;
+  border-radius: 18px;
+  width: min(460px, 94%);
+}
+dialog::backdrop {
+  background: #030814ad;
+  backdrop-filter: blur(4px);
+}
+.config {
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+}
+.config h3 {
+  font-size: 15px;
+  margin: 2px 0 -6px;
+}
+.config p {
+  line-height: 1.6;
+}
+.config a {
+  margin: 2px 0;
+  color: var(--mint);
+  font-weight: 600;
+}
+.channel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--edge);
+  padding: 10px 0;
+}
+.channel span {
+  font-size: 13px;
+  text-align: right;
+}
+#example:not(:empty) {
+  padding: 15px;
+  background: #0b1321;
+  display: grid;
+  gap: 6px;
+  border-radius: 10px;
+}
+#example small {
+  letter-spacing: 1px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .actions {
+    gap: 6px;
+    width: 100%;
+  }
+  #range {
+    flex: 1;
+    justify-content: space-around;
+  }
+  #range button {
+    padding: 7px 6px;
+  }
+  #alerts,
+  #refresh {
+    padding: 8px 9px;
+  }
+  .latencyMetrics div {
+    padding-left: 10px;
+  }
+  .latencyMetrics b {
+    font-size: 15px;
+  }
+  .issue {
+    padding: 13px;
+  }
+  .entry b.metric {
+    text-align: left;
+  }
+  .time span:nth-child(even) {
+    display: none;
+  }
+  #issueFilter,
+  #service {
+    max-width: 46%;
+  }
+  #summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

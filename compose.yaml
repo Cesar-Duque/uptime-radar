@@ -18,6 +18,9 @@ services:
       db:
         condition: service_healthy
     environment:
+      Alerts__TelegramToken: ${TELEGRAM_BOT_TOKEN:-}
+      Alerts__TelegramChat: ${TELEGRAM_CHAT_ID:-}
+      Alerts__DiscordWebhook: ${DISCORD_WEBHOOK_URL:-}
       ConnectionStrings__Radar: Host=db;Database=radar;Username=radar;Password=${RADAR_DB_PASSWORD:-radar-local-dev}
     ports:
       - "127.0.0.1:${RADAR_PORT:-5188}:8080"
